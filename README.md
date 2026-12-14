@@ -5,8 +5,15 @@ vem som ansvarar för vad. Två personer tror att de äger samma beslut, en vikt
 någons egen OneDrive, en delad e-postlåda får hundratals mejl i veckan utan att någon bevakar
 den, och det tar veckor att få behörighet att beställa.
 
-Inköpsassistenten är en demo av hur man kan göra det synligt och lättare att hitta rätt person.
-Den bygger på ett påhittat företag, Ninos AB, med en avdelning för indirekt inköp.
+## Bakgrund
+
+En chef på ett stort företag frågade om jag kunde bygga en AI-agent, eller se över hur
+IT-upplägget på inköp fungerar, eftersom det ofta är oklart vem som ansvarar för vad. Jag tog
+mig an uppgiften, och det här är en första liten demo av hur en lösning skulle kunna se ut.
+
+Demon gör ansvaret synligt och gör det lättare att hitta rätt person. Den bygger på ett påhittat
+företag, Ninos AB, med en avdelning för indirekt inköp. Inga uppgifter kommer från företaget
+som ställde frågan.
 
 *Ninos Aho, data- och systemvetenskap vid Stockholms universitet.
 Byggt genom vibe coding med Claude.*
