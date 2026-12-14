@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inköpsassistenten</title>
+<meta name="claude:search" content="Demo av en AI-assistent för en inköpsavdelning på ett påhittat företag. Man ställer frågor om vem som ansvarar för vad, ser en redigerbar ansvarsmatris (RACI) över system och arbetsuppgifter, och får en automatisk lista över brister som saknade ägare och överbelastade personer. Grön och rosa, uppdelad i block som en etikett.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef7f1);--mut:light-dark(#4d5550,#a9bdb1);--line:light-dark(#d9dedb,#1f3a2d);--em:#00a86b;--emk:light-dark(#00804f,#3fd39a);--pink:light-dark(#ffd6e0,#4a2430);--pinkink:light-dark(#5a1022,#ffd6e0);--card:light-dark(#fff,#08201a);--soft:light-dark(#f2f6f4,#0c281f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:var(--card);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,td.c:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--em);color:#04140d}
+header .wrap{padding-block:26px 22px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end}
+header h1{font-size:clamp(34px,5vw,52px)}
+header p{margin:8px 0 0;max-width:60ch;font-size:17px}
+.sample{display:inline-block;margin-top:12px;font-size:13px;background:#04140d;color:#fff;padding:4px 10px;border-radius:6px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fig{background:rgba(255,255,255,.88);border-radius:12px;padding:10px 12px;color:#04140d}
+.fig b{display:block;font-size:30px;line-height:1}
+.fig span{font-size:13px}
+.fig.bad{background:#ffd6e0}
+nav{border-bottom:2px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:6px}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:700;padding:10px 12px;border-radius:8px}
+nav a:hover{background:var(--soft)}
+#save{margin-left:auto;flex:none;align-self:center;font-size:13px;color:var(--mut)}
+@media(max-width:860px){header .wrap{grid-template-columns:1fr}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Vem gör vad på inköp?</h1>
+      <p>Fråga assistenten vem som ansvarar för ett system eller en uppgift. Den slår upp svaret i ansvarskartan och säger till när ingen äger frågan.</p>
+      <span class="sample">Påhittat exempelföretag, Ninos AB, indirekt inköp. Inga riktiga personer eller system.</span>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+</header>
+<nav><div class="wrap">
+  <a href="#assistent">Assistent</a><a href="#brister">Brister</a><a href="#karta">Ansvarskarta</a><a href="#system">System</a><a href="#personer">Personer</a><a href="#om">Så fungerar det</a>
+  <span id="save">Exempeldata</span>
+</div></nav>
+
+<style>
+#assistent{padding-block:24px}
+.top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px}
+.chat{border:2px solid var(--ink);border-radius:16px;display:flex;flex-direction:column;min-height:520px;background:var(--card);overflow:hidden}
+.chat h2{font-size:22px;padding:16px 18px 12px;border-bottom:2px solid var(--line)}
+#log{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px;max-height:560px}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:var(--soft);border-bottom-left-radius:4px}
+.steps{font-size:13px;color:var(--mut);margin:0 0 6px;padding:0;list-style:none}
+.steps li::before{content:"↳ ";color:var(--emk)}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 12px}
+.sugg button{min-height:38px;font-weight:500;font-size:14px;border-width:1px;border-color:var(--line);background:var(--soft);border-radius:999px}
+#ask{display:flex;gap:8px;padding:12px 18px 16px;border-top:2px solid var(--line)}
+#ask input{flex:1}
+#ask button{background:var(--em);border-color:var(--em);color:#04140d}
+.note{font-size:13px;color:var(--mut);padding:0 18px 12px;margin:0}
+.side{background:var(--pink);color:var(--pinkink);border-radius:16px;padding:18px}
+.side h2{font-size:22px}
+.side p{margin:6px 0 12px;font-size:15px}
+#gapsmall{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#gapsmall li{background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px;display:flex;gap:12px;align-items:center}
+#gapsmall b{display:block;font-size:16px}
+#gapsmall .n{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:#04140d;color:#ffd6e0;font-weight:800;font-size:20px}
+@media(max-width:860px){.top{grid-template-columns:1fr}.chat{min-height:440px}}
+</style>
+<section id="assistent" class="wrap">
+  <div class="top">
+    <div class="chat">
+      <h2>Inköpsassistenten</h2>
+      <div id="log" aria-live="polite"></div>
+      <div class="sugg" id="sugg"></div>
+      <form id="ask"><input id="q" placeholder="Till exempel: vem godkänner nya leverantörer?" autocomplete="off" aria-label="Fråga"><button type="submit" id="send">Fråga</button></form>
+      <p class="note" id="mode">Assistenten kopplas upp…</p>
+    </div>
+    <aside class="side">
+      <h2>Det här fungerar inte</h2>
+      <p>Antal uppgifter, system och personer med brister inom varje problemområde, uträknat ur ansvarskartan.</p>
+      <ul id="gapsmall"></ul>
+    </aside>
+  </div>
+</section>
+
+<style>
+section.blk{padding-block:28px;border-top:2px solid var(--line)}
+section.blk h2{font-size:clamp(26px,3.4vw,36px)}
+.lead{color:var(--mut);margin:6px 0 16px;max-width:70ch}
+.gaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.tg{border:2px solid var(--ink);border-radius:14px;padding:14px 16px;background:var(--card)}
+.tg h3{font-size:20px;display:flex;justify-content:space-between;gap:8px}
+.tg h3 span{background:#ffd6e0;color:#5a1022;border-radius:8px;padding:0 10px;font-size:18px}
+.tg>p{margin:4px 0 10px;color:var(--mut);font-size:14px}
+.tg ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tg li{border-left:4px solid var(--line);padding:2px 0 2px 10px;font-size:14px;color:var(--mut)}
+.tg li.hög{border-color:#e0406a}.tg li.medel{border-color:#e0a400}
+.tg li b{display:block;color:var(--ink);font-size:15px}
+.tg li em{display:block;font-style:normal;color:var(--ink);margin-top:2px}
+.tg li .t{display:inline-block;font-size:12px;font-weight:700;background:var(--soft);color:var(--ink);border-radius:5px;padding:0 6px;margin-right:6px}
+.gap{border:2px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}
+.gap .t{font-size:13px;font-weight:700;display:inline-block;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+.hög .t{background:#ffd6e0;color:#5a1022}.medel .t{background:#ffe9b3;color:#4a3200}.låg .t{background:var(--soft);color:var(--ink)}
+.gap h3{font-size:17px}
+.gap p{margin:4px 0 0;font-size:15px;color:var(--mut)}
+.count{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.count span{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:14px}
+</style>
+<section id="brister" class="blk wrap">
+  <h2 id="gaptitle">Brister i ansvarsfördelningen</h2>
+  <p class="lead">Sidan kontrollerar automatiskt att varje uppgift har exakt en som äger den och minst en som utför den, att varje system har en systemägare och en förvaltare, och att ingen bär för mycket ensam. Röd kant är allvarligast.</p>
+  <div class="gaps" id="gaps"></div>
+</section>
+
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-bottom:12px}
+.legend b{display:inline-grid;place-items:center;padding:0 8px;height:26px;border-radius:6px;margin-right:6px;font-size:13px}
+.R{background:var(--em);color:#04140d}.A{background:#04140d;color:#fff}.AR{background:#04140d;color:#3fd39a}.C{background:#ffd6e0;color:#5a1022}.I{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+:root[data-theme=dark] .A,:root[data-theme=dark] .AR{background:#eef7f1;color:#04140d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .A,:root:not([data-theme=light]) .AR{background:#eef7f1;color:#04140d}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tools button{min-height:40px;font-size:14px}
+table{border-collapse:separate;border-spacing:0;width:100%}
+.raci{border:2px solid var(--ink);border-radius:14px;max-height:70vh;overflow:auto}
+.raci th,.raci td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:center;font-size:14px;white-space:nowrap}
+.raci thead th{position:sticky;top:0;background:var(--card);z-index:2;vertical-align:bottom;font-weight:700;white-space:normal;min-width:64px;max-width:96px;line-height:1.2}
+.raci thead th small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.raci th.area{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;min-width:230px;max-width:280px;white-space:normal}
+.raci thead th.area{z-index:3}
+.raci th.area button{all:unset;cursor:pointer;font-weight:700;display:block}
+.raci th.area small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.raci tr.flag th.area{box-shadow:inset 4px 0 0 #e0406a}
+td.c{cursor:pointer;min-width:52px;height:44px}
+td.c b{display:inline-grid;place-items:center;height:28px;border-radius:6px;font-size:12px;padding:0 7px;white-space:nowrap}
+.raci tr.grp th,.raci tr.grp td{background:var(--soft);text-align:left;font-size:13px;font-weight:800;padding:8px;position:sticky;left:0}
+.tog{display:flex;align-items:center;gap:8px;font-size:15px;min-height:40px}
+.tog input{width:20px;height:20px;min-height:0}
+td.c:hover{background:var(--soft)}
+dialog{border:2px solid var(--ink);border-radius:16px;background:var(--card);color:var(--ink);max-width:min(520px,94vw);width:100%;padding:20px}
+dialog::backdrop{background:rgba(4,20,13,.5)}
+dialog h3{font-size:22px;margin-bottom:12px}
+dialog label{display:grid;gap:4px;margin-bottom:10px;font-size:14px;font-weight:700}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+dialog .danger{border-color:#c0264b;color:#c0264b;margin-right:auto}
+.primary{background:var(--em);border-color:var(--em);color:#04140d}
+</style>
+<section id="karta" class="blk wrap">
+  <h2>Ansvarskarta</h2>
+  <p class="lead">Varje rad är en arbetsuppgift och varje kolumn en person. Klicka i en ruta för att byta roll, eller på en uppgift för att ändra den. Röd kant betyder att uppgiften har en brist. Rollerna följer RACI-modellen.</p>
+  <div class="legend"><span><b class="A">Äger</b>Fattar besluten, ska vara exakt en per uppgift</span><span><b class="R">Utför</b>Gör arbetet</span><span><b class="C">Frågas</b>Tillfrågas innan beslut</span><span><b class="I">Info</b>Får veta när något ändras</span></div>
+  <div class="tools">
+    <button type="button" id="addArea">Ny uppgift</button>
+    <button type="button" id="addPerson">Ny person</button>
+    <button type="button" id="undo" disabled>Ångra</button>
+    <button type="button" id="copy">Kopiera till Excel</button>
+    <button type="button" id="reset">Återställ exempeldata</button>
+    <label class="tog"><input type="checkbox" id="onlygaps"> Visa bara uppgifter med brister</label>
+  </div>
+  <div class="raci"><table id="raci"></table></div>
+</section>
+
+<style>
+.sys{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.sc{border:2px solid var(--line);border-radius:12px;padding:14px;background:var(--card)}
+.sc.flag{border-color:#e0406a}
+.sc h3{font-size:18px}
+.sc p{margin:4px 0 10px;font-size:14px;color:var(--mut)}
+.sc label{display:grid;gap:2px;font-size:13px;font-weight:700;margin-top:6px}
+.ppl{display:grid;gap:6px}
+.pp{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 70px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pp small{display:block;color:var(--mut)}
+.bar{height:14px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--em)}
+.pp.hi .bar i{background:#e0406a}
+.pp em{font-style:normal;font-size:14px;text-align:right}
+@media(max-width:600px){.pp{grid-template-columns:minmax(0,1fr) 60px}.pp .bar{grid-column:1/-1;order:3}}
+</style>
+<section id="system" class="blk wrap">
+  <h2>System</h2>
+  <p class="lead">Systemägaren bestämmer vad systemet ska användas till. Förvaltaren ser till att det fungerar tekniskt. Båda behövs.</p>
+  <div class="sys" id="sys"></div>
+</section>
+<section id="personer" class="blk wrap">
+  <h2>Personer och belastning</h2>
+  <p class="lead">Antal uppgifter där personen äger eller utför arbetet. Från fem uppgifter räknas det som hög belastning.</p>
+  <div class="ppl" id="ppl"></div>
+</section>
+
+<style>
+#om{background:var(--pink);color:var(--pinkink);margin-top:28px}
+#om .wrap{padding-block:28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+#om h2{grid-column:1/-1;font-size:clamp(26px,3.4vw,36px)}
+#om h3{font-size:18px;margin-bottom:4px}
+#om p{margin:0;font-size:15px}
+@media(max-width:760px){#om .wrap{grid-template-columns:1fr}}
+</style>
+<footer id="om">
+  <div class="wrap">
+    <h2>Så fungerar det</h2>
+    <div><h3>1. Kartläggning</h3><p>Ansvarskartan bygger på intervjuer med inköp: vilka uppgifter finns, i vilket system, och vem som äger, utför, rådfrågas och informeras (RACI).</p></div>
+    <div><h3>2. Kontroll</h3><p>Sidan kontrollerar kartan mot enkla regler och visar var ansvaret saknas, krockar eller hänger på en enda person.</p></div>
+    <div><h3>3. AI-agent</h3><p>Assistenten är en AI-agent med verktyg: den söker i kartan, slår upp personer, system och brister, och svarar bara utifrån det den hittar. Den hittar inte på namn.</p></div>
+  </div>
+</footer>
+
+<dialog id="dlg"><form method="dialog" id="dform"></form></dialog>
+
+<script>
+{
+const DEMO={"people": [{"id": "anna", "name": "Anna Lind", "role": "Chef indirekt inköp"}, {"id": "johan", "name": "Johan Berg", "role": "Kategorichef IT och telekom"}, {"id": "sara", "name": "Sara Ek", "role": "Kategorichef konsulttjänster"}, {"id": "mikael", "name": "Mikael Holm", "role": "Kategorichef fastighet och facility"}, {"id": "elin", "name": "Elin Svensson", "role": "Kategorichef marknad och event"}, {"id": "david", "name": "David Larsson", "role": "Kategorichef resor och fordon"}, {"id": "nora", "name": "Nora Karlsson", "role": "Kategorichef HR-tjänster"}, {"id": "lina", "name": "Lina Sjö", "role": "Inköpare IT"}, {"id": "ahmed", "name": "Ahmed Ali", "role": "Inköpare konsulter"}, {"id": "emma", "name": "Emma Nilsson", "role": "Inköpare facility"}, {"id": "oskar", "name": "Oskar Lund", "role": "Inköpare, junior"}, {"id": "karin", "name": "Karin Åberg", "role": "Avtalsadministratör"}, {"id": "maria", "name": "Maria Persson", "role": "Leverantörsregistrering"}, {"id": "sofia", "name": "Sofia Berglund", "role": "Processutvecklare inköp"}, {"id": "omar", "name": "Omar Haddad", "role": "Inköpsanalytiker"}, {"id": "fatima", "name": "Fatima Rahimi", "role": "Hållbarhet och leverantörsrisk"}, {"id": "jonas", "name": "Jonas Wik", "role": "Fakturahandläggare, ekonomi"}, {"id": "ida", "name": "Ida Moberg", "role": "Ekonomichef"}, {"id": "lars", "name": "Lars Ek", "role": "Jurist"}, {"id": "erik", "name": "Erik Nyström", "role": "Systemförvaltare ERP, IT"}, {"id": "hanna", "name": "Hanna Ström", "role": "Förvaltare e-handel, IT"}, {"id": "peter", "name": "Peter Dahl", "role": "Behörigheter och säkerhet, IT"}], "systems": [{"id": "erp", "name": "ERP-system", "desc": "Inköpsorder, leverantörsregister och bokföring", "owner": "ida", "admin": "erik", "tema": ""}, {"id": "ehandel", "name": "E-handelsportal", "desc": "Beställningar ur kataloger: IT-utrustning, kontorsmaterial, tjänster", "owner": "", "admin": "hanna", "tema": "agare"}, {"id": "faktura", "name": "Fakturahantering", "desc": "Inkommande fakturor, matchning mot order och attest", "owner": "ida", "admin": "erik", "tema": ""}, {"id": "avtal", "name": "Avtalsdatabas", "desc": "Signerade avtal med löptider och villkor", "owner": "karin", "admin": "erik", "tema": ""}, {"id": "upph", "name": "Upphandlingsverktyg", "desc": "Anbudsförfrågningar och utvärdering av leverantörer", "owner": "sofia", "admin": "", "tema": "agare"}, {"id": "levportal", "name": "Leverantörsportal", "desc": "Nya leverantörer registrerar sig och laddar upp intyg", "owner": "maria", "admin": "hanna", "tema": "agare"}, {"id": "behorighet", "name": "Behörighetsportal", "desc": "Ansökningar om åtkomst till system", "owner": "peter", "admin": "peter", "tema": "behorighet"}, {"id": "resa", "name": "Resebokningsverktyg", "desc": "Bokning av resor och hotell enligt avtal", "owner": "david", "admin": "erik", "tema": ""}, {"id": "bi", "name": "Rapportverktyg", "desc": "Spend-analys och rapporter", "owner": "", "admin": "omar", "tema": "excel"}, {"id": "brevlada", "name": "Funktionsbrevlåda inkop@", "desc": "Delad e-postlåda dit beställare och leverantörer skickar frågor", "owner": "", "admin": "", "tema": "fraga"}, {"id": "ramlista", "name": "Ramavtalslista (Excel)", "desc": "Kalkylark på intranätet över vilka ramavtal som gäller", "owner": "", "admin": "", "tema": "excel"}, {"id": "konsult", "name": "Konsultregister (Excel)", "desc": "Kalkylark med konsulter, timpriser och avtalstider", "owner": "", "admin": "", "tema": "excel"}, {"id": "mapp", "name": "Gemensam mapp Inköp", "desc": "Delad mapp med mallar, avtalskopior och prislistor", "owner": "", "admin": "", "tema": "excel"}], "areas": [{"id": "a1", "name": "Ändra bankuppgifter för leverantör", "sys": "erp", "roles": {"maria": "R", "karin": "A", "erik": "A", "jonas": "C", "peter": "C"}, "note": "Både avtal och IT anser att de äger beslutet. Hög risk för bedrägeri.", "tema": "agare"}, {"id": "a2", "name": "Godkänna nya leverantörer", "sys": "levportal", "roles": {"maria": "R", "fatima": "C", "sofia": "I"}, "note": "Registreringen tror att kategorichefen godkänner, kategoricheferna tror att registreringen gör det.", "tema": "agare"}, {"id": "a3", "name": "Datakvalitet i leverantörsregistret", "sys": "erp", "roles": {"maria": "R", "omar": "C", "erik": "I"}, "note": "Samma leverantör finns upplagd flera gånger.", "tema": "agare"}, {"id": "a4", "name": "Priser och sortiment i e-handelskatalogen", "sys": "ehandel", "roles": {"lina": "R", "johan": "A", "hanna": "A"}, "note": "Kategorin och IT ändrar båda i katalogen. Priserna stämmer inte alltid med avtalen.", "tema": "agare"}, {"id": "a5", "name": "Köp under 100 000 kr utan upphandling", "sys": "", "roles": {"oskar": "R", "lina": "R", "ahmed": "C"}, "note": "Ingen vet säkert var beloppsgränsen går eller vem som godkänner.", "tema": "agare"}, {"id": "a6", "name": "Konsultregister och timpriser", "sys": "konsult", "roles": {"sara": "AR", "ahmed": "I"}, "note": "Kalkylarket ligger i Saras egen OneDrive.", "tema": "excel"}, {"id": "a7", "name": "Lista över gällande ramavtal", "sys": "ramlista", "roles": {"karin": "R", "oskar": "I"}, "note": "Tre olika versioner av listan finns. Ingen vet vilken som gäller.", "tema": "excel"}, {"id": "a8", "name": "Mallar för upphandling", "sys": "mapp", "roles": {}, "note": "Gamla mallar används fortfarande.", "tema": "excel"}, {"id": "a9", "name": "Spend-analys indirekt inköp", "sys": "bi", "roles": {"omar": "AR", "anna": "I"}, "note": "Bygger på ett kalkylark som bara Omar förstår.", "tema": "excel"}, {"id": "a10", "name": "Bevaka inkop@-brevlådan", "sys": "brevlada", "roles": {"oskar": "C", "karin": "I"}, "note": "Ungefär 200 mejl i veckan. Ingen är utsedd att svara.", "tema": "fraga"}, {"id": "a11", "name": "Support till beställare i e-handeln", "sys": "ehandel", "roles": {"lina": "R", "hanna": "R"}, "note": "Beställare frågar både inköp och IT och får olika svar.", "tema": "fraga"}, {"id": "a12", "name": "Fakturor som saknar inköpsorder", "sys": "faktura", "roles": {"jonas": "R", "ida": "A", "anna": "A", "lina": "C", "emma": "C"}, "note": "Ekonomi och inköp skickar ärendena fram och tillbaka.", "tema": "fraga"}, {"id": "a13", "name": "Leverantörers frågor om betalningar", "sys": "faktura", "roles": {"jonas": "R", "ida": "A"}, "note": "", "tema": "fraga"}, {"id": "a14", "name": "Behörighet att beställa i e-handeln", "sys": "behorighet", "roles": {"peter": "AR", "lina": "R", "hanna": "C"}, "note": "Tar två till tre veckor. Lina lägger in behörigheterna för hand.", "tema": "behorighet"}, {"id": "a15", "name": "Attesträtt för fakturor", "sys": "faktura", "roles": {"ida": "A", "jonas": "R", "peter": "C"}, "note": "", "tema": "behorighet"}, {"id": "a16", "name": "Behörigheter i ERP", "sys": "erp", "roles": {"peter": "AR", "erik": "C"}, "note": "", "tema": "behorighet"}, {"id": "a17", "name": "Ta bort behörigheter när någon slutar", "sys": "behorighet", "roles": {"peter": "I", "nora": "I"}, "note": "Ingen rutin. Konton för personer som slutat finns kvar.", "tema": "behorighet"}, {"id": "a18", "name": "Upphandling av IT-konsulter", "sys": "upph", "roles": {"ahmed": "R", "sara": "A", "johan": "C", "lars": "C"}, "note": "", "tema": ""}, {"id": "a19", "name": "Upphandling av lokalvård och fastighetstjänster", "sys": "upph", "roles": {"emma": "R", "mikael": "A", "fatima": "C"}, "note": "", "tema": ""}, {"id": "a20", "name": "Rese- och hotellavtal", "sys": "resa", "roles": {"oskar": "R", "david": "A"}, "note": "", "tema": ""}, {"id": "a21", "name": "Event- och marknadsföringstjänster", "sys": "avtal", "roles": {"oskar": "R", "elin": "A"}, "note": "", "tema": ""}, {"id": "a22", "name": "Bemanning och rekryteringstjänster", "sys": "avtal", "roles": {"ahmed": "R", "nora": "A", "lars": "C"}, "note": "", "tema": ""}, {"id": "a23", "name": "Juridisk granskning av avtal", "sys": "avtal", "roles": {"lars": "A", "karin": "R"}, "note": "", "tema": ""}, {"id": "a24", "name": "Hållbarhetskrav på leverantörer", "sys": "levportal", "roles": {"fatima": "A", "sofia": "R", "maria": "C"}, "note": "", "tema": ""}, {"id": "a25", "name": "Inköpsprocesser och utbildning", "sys": "", "roles": {"sofia": "R", "anna": "A"}, "note": "", "tema": ""}, {"id": "a26", "name": "Tjänstebilar och leasing", "sys": "avtal", "roles": {"emma": "R", "david": "A"}, "note": "", "tema": ""}, {"id": "a27", "name": "Beställning av IT-utrustning", "sys": "ehandel", "roles": {"lina": "R", "johan": "A"}, "note": "", "tema": ""}]};
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+let D=clone(DEMO), hist=[], db=null, docRef=null, saveTimer=null, editedLocally=false;
+const LOAD=5, CYCLE=["","R","A","AR","C","I"], LAB={R:"R",A:"A",AR:"A/R",C:"C",I:"I"}, WORD={R:"Utför",A:"Äger",AR:"Äger + utför",C:"Frågas",I:"Info"};
+const THEMES=[{id:"agare",name:"Oklart vem som äger vad",lead:"Beslut som ingen, eller flera, anser sig äga."},{id:"excel",name:"Excel och mappar",lead:"Viktig information i kalkylark och mappar utan ägare."},{id:"fraga",name:"Svårt att veta vem man frågar",lead:"Frågor som hamnar mellan stolarna."},{id:"behorighet",name:"Behörigheter och åtkomst",lead:"Det tar tid att få access, och den tas inte bort."},{id:"person",name:"Hänger på en person",lead:"Personer som bär för mycket ensamma."},{id:"",name:"Övrigt",lead:"Brister utanför de fyra problemområdena."}];
+const TN=id=>THEMES.find(t=>t.id===id)||THEMES[THEMES.length-1];
+
+const P=id=>D.people.find(p=>p.id===id), S=id=>D.systems.find(s=>s.id===id);
+const who=(a,f)=>Object.entries(a.roles).filter(([,r])=>f(r)).map(([id])=>id).filter(P);
+const owners=a=>who(a,r=>r==="A"||r==="AR"), doers=a=>who(a,r=>r==="R"||r==="AR");
+const pname=id=>P(id)?P(id).name:"(saknas)";
+
+function gaps(){
+  const g=[];
+  for(const a of D.areas){
+    const A=owners(a),R=doers(a);
+    if(A.length===0)g.push({tema:a.tema||"",lvl:"hög",type:"Ingen ägare",ref:a.id,title:a.name,text:"Ingen äger beslutet."});
+    if(A.length>1)g.push({tema:a.tema||"",lvl:"hög",type:"Flera ägare",ref:a.id,title:a.name,text:A.map(pname).join(" och ")+" äger båda beslutet."});
+    if(R.length===0)g.push({tema:a.tema||"",lvl:"medel",type:"Ingen utför",ref:a.id,title:a.name,text:"Ingen är utsedd att göra arbetet."});
+    if(A.length===1&&R.length===1&&A[0]===R[0])g.push({tema:a.tema||"",lvl:"låg",type:"Ingen ersättare",ref:a.id,title:a.name,text:pname(A[0])+" gör allt ensam, utan ersättare."});
+  }
+  for(const s of D.systems){
+    if(!P(s.owner))g.push({tema:s.tema||"",lvl:"medel",type:"System utan ägare",ref:"s:"+s.id,title:s.name,text:"Ingen systemägare."});
+    if(!P(s.admin))g.push({tema:s.tema||"",lvl:"medel",type:"System utan förvaltare",ref:"s:"+s.id,title:s.name,text:"Ingen förvaltare."});
+  }
+  for(const p of D.people){const n=load(p.id);if(n>=LOAD)g.push({tema:"person",lvl:"medel",type:"Hög belastning",ref:"p:"+p.id,title:p.name,text:`Äger eller utför ${n} uppgifter.`});}
+  const o={hög:0,medel:1,låg:2};return g.sort((x,y)=>o[x.lvl]-o[y.lvl]);
+}
+const load=id=>D.areas.filter(a=>["R","A","AR"].includes(a.roles[id])).length;
+const flagged=()=>new Set(gaps().map(g=>g.ref));
+
+function merged(G){const m=new Map();for(const g of G){const k=g.ref;if(!m.has(k)){const ar=D.areas.find(a=>a.id===k);m.set(k,{...g,types:[],texts:[],note:ar?.note||""});}const x=m.get(k);x.types.push(g.type);x.texts.push(g.text);if(g.lvl==="hög")x.lvl="hög";else if(g.lvl==="medel"&&x.lvl==="låg")x.lvl="medel";}return [...m.values()];}
+function render(){
+  const G0=gaps(),F=new Set(G0.map(g=>g.ref)),G=merged(G0);
+  $("#figs").innerHTML=[[D.areas.length,"uppgifter"],[D.systems.length,"system"],[D.people.length,"personer"],[G.length,"brister",1]].map(([n,l,b])=>`<div class="fig${b?" bad":""}"><b>${n}</b><span>${l}</span></div>`).join("");
+  const byT=THEMES.map(t=>({t,g:G.filter(x=>(x.tema||"")===t.id)})).filter(x=>x.g.length);
+  $("#gapsmall").innerHTML=byT.map(({t,g})=>`<li><span class="n">${g.length}</span><div><b>${esc(t.name)}</b>${esc(g[0].title)}${g.length>1?` och ${g.length-1} till`:""}</div></li>`).join("")||"<li>Inga brister hittades.</li>";
+  $("#gaptitle").textContent=G.length?`${G.length} brister i ansvarsfördelningen`:"Inga brister i ansvarsfördelningen";
+  $("#gaps").innerHTML=byT.map(({t,g})=>`<div class="tg"><h3>${esc(t.name)} <span>${g.length}</span></h3><p>${esc(t.lead)}</p><ul>${g.map(x=>`<li class="${x.lvl}"><b>${esc(x.title)}</b>${x.types.map(y=>`<span class="t">${esc(y)}</span>`).join("")}${esc(x.texts.filter((_,i)=>["Flera ägare","Ingen ersättare","Hög belastning"].includes(x.types[i])).join(" "))}${x.note?`<em>${esc(x.note)}</em>`:""}</li>`).join("")}</ul></div>`).join("");
+  const head=`<thead><tr><th class="area">Uppgift<small>System</small></th>${D.people.map(p=>`<th title="${esc(p.role)}">${esc(p.name.split(" ")[0])}<small>${esc(p.role.split(",")[0])}</small></th>`).join("")}</tr></thead>`;
+  const only=$("#onlygaps").checked, cols=D.people.length+1;
+  const row=a=>`<tr class="${F.has(a.id)?"flag":""}"><th class="area"><button type="button" data-area="${esc(a.id)}">${esc(a.name)}</button><small>${esc(S(a.sys)?.name||"Inget system")}</small></th>${D.people.map(p=>{const r=a.roles[p.id]||"";return `<td class="c" tabindex="0" role="button" aria-label="${esc(a.name)}, ${esc(p.name)}: ${esc(WORD[r]||"ingen roll")}" data-a="${esc(a.id)}" data-p="${esc(p.id)}">${r?`<b class="${r}">${WORD[r]}</b>`:""}</td>`}).join("")}</tr>`;
+  const groups=THEMES.filter(t=>t.id!=="person").map(t=>({t,rows:D.areas.filter(a=>(a.tema||"")===t.id&&(!only||F.has(a.id)))})).filter(x=>x.rows.length);
+  const body=groups.map(({t,rows})=>`<tr class="grp"><th class="area" colspan="1">${esc(t.id?t.name:"Uppgifter utan problemområde")}</th><td colspan="${cols-1}"></td></tr>`+rows.map(row).join("")).join("");
+  $("#raci").innerHTML=head+"<tbody>"+body+"</tbody>";
+  const opts=v=>`<option value="">Saknas</option>`+D.people.map(p=>`<option value="${esc(p.id)}"${p.id===v?" selected":""}>${esc(p.name)}</option>`).join("");
+  $("#sys").innerHTML=D.systems.map(s=>`<div class="sc${F.has("s:"+s.id)?" flag":""}"><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p><label>Systemägare<select data-sys="${esc(s.id)}" data-f="owner">${opts(s.owner)}</select></label><label>Förvaltare<select data-sys="${esc(s.id)}" data-f="admin">${opts(s.admin)}</select></label></div>`).join("");
+  const mx=Math.max(LOAD+1,...D.people.map(p=>load(p.id)));
+  $("#ppl").innerHTML=D.people.map(p=>({p,n:load(p.id)})).sort((x,y)=>y.n-x.n).map(({p,n})=>`<div class="pp${n>=LOAD?" hi":""}"><div><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div><div class="bar"><i style="width:${n/mx*100}%"></i></div><em>${n} uppg.</em></div>`).join("");
+  $("#undo").disabled=!hist.length;
+}
+
+function change(fn){hist.push(clone(D));if(hist.length>50)hist.shift();fn();editedLocally=true;render();queueSave();}
+function queueSave(){clearTimeout(saveTimer);$("#save").textContent=db?"Sparar…":"Ändringar sparas bara i det här fönstret";if(db)saveTimer=setTimeout(save,700);}
+async function save(){try{await docRef.set({data:JSON.stringify(D),saved:Date.now()});$("#save").textContent="Sparat";}catch(e){$("#save").textContent="Kunde inte spara";}}
+
+document.addEventListener("click",e=>{
+  const c=e.target.closest("td.c");if(c){cycle(c);return;}
+  const ar=e.target.closest("[data-area]");if(ar){editArea(ar.dataset.area);}
+});
+document.addEventListener("keydown",e=>{const c=e.target.closest&&e.target.closest("td.c");if(c&&(e.key==="Enter"||e.key===" ")){e.preventDefault();cycle(c);}});
+function cycle(c){const {a,p}=c.dataset;change(()=>{const ar=D.areas.find(x=>x.id===a);const cur=ar.roles[p]||"";const nx=CYCLE[(CYCLE.indexOf(cur)+1)%CYCLE.length];if(nx)ar.roles[p]=nx;else delete ar.roles[p];});requestAnimationFrame(()=>document.querySelector(`td.c[data-a="${CSS.escape(a)}"][data-p="${CSS.escape(p)}"]`)?.focus());}
+document.addEventListener("change",e=>{const s=e.target.closest("select[data-sys]");if(s)change(()=>{S(s.dataset.sys)[s.dataset.f]=s.value;});});
+$("#onlygaps").onchange=render;
+$("#undo").onclick=()=>{if(!hist.length)return;D=hist.pop();editedLocally=true;render();queueSave();};
+
+const dlg=$("#dlg"),df=$("#dform");
+function dialog(html,onOk,onDel){df.innerHTML=html+`<div class="row">${onDel?'<button type="button" class="danger" id="ddel">Ta bort</button>':""}<button value="cancel" formnovalidate>Avbryt</button><button value="ok" class="primary">Spara</button></div>`;if(onDel)$("#ddel").onclick=()=>{dlg.close();onDel();};dlg.onclose=()=>{if(dlg.returnValue==="ok")onOk(new FormData(df));};dlg.returnValue="";dlg.showModal();}
+const temaOpts=v=>THEMES.filter(t=>t.id!=="person").map(t=>`<option value="${esc(t.id)}"${t.id===(v||"")?" selected":""}>${esc(t.id?t.name:"Inget problemområde")}</option>`).join("");
+const sysOpts=v=>`<option value="">Inget system</option>`+D.systems.map(s=>`<option value="${esc(s.id)}"${s.id===v?" selected":""}>${esc(s.name)}</option>`).join("");
+function editArea(id){const a=D.areas.find(x=>x.id===id);dialog(`<h3>Uppgift</h3><label>Namn<input name="name" required value="${esc(a.name)}"></label><label>System<select name="sys">${sysOpts(a.sys)}</select></label><label>Problemområde<select name="tema">${temaOpts(a.tema)}</select></label><label>Anteckning<textarea name="note" rows="3">${esc(a.note)}</textarea></label>`,f=>change(()=>{a.name=f.get("name").trim()||a.name;a.sys=f.get("sys");a.tema=f.get("tema");a.note=f.get("note").trim();}),()=>change(()=>{D.areas=D.areas.filter(x=>x.id!==id);}));}
+$("#addArea").onclick=()=>dialog(`<h3>Ny uppgift</h3><label>Namn<input name="name" required placeholder="Till exempel: Reklamationer till leverantör"></label><label>System<select name="sys">${sysOpts("")}</select></label><label>Problemområde<select name="tema">${temaOpts("")}</select></label><label>Anteckning<textarea name="note" rows="3"></textarea></label>`,f=>change(()=>{D.areas.push({id:"a"+Date.now().toString(36),name:f.get("name").trim(),sys:f.get("sys"),tema:f.get("tema"),roles:{},note:f.get("note").trim()});}));
+$("#addPerson").onclick=()=>dialog(`<h3>Ny person</h3><label>Namn<input name="name" required></label><label>Roll<input name="role" required placeholder="Till exempel: Inköpare"></label>`,f=>change(()=>{D.people.push({id:"p"+Date.now().toString(36),name:f.get("name").trim(),role:f.get("role").trim()});}));
+$("#reset").onclick=()=>dialog(`<h3>Återställ exempeldata?</h3><p>Alla ändringar ersätts med det ursprungliga exemplet. Du kan ångra efteråt.</p>`,()=>change(()=>{D=clone(DEMO);}));
+$("#copy").onclick=async()=>{const rows=[["Uppgift","System",...D.people.map(p=>p.name)],...D.areas.map(a=>[a.name,S(a.sys)?.name||"",...D.people.map(p=>WORD[a.roles[p.id]]||"")])];try{await navigator.clipboard.writeText(rows.map(r=>r.join("\t")).join("\n"));$("#copy").textContent="Kopierat";}catch(e){$("#copy").textContent="Kunde inte kopiera";}setTimeout(()=>$("#copy").textContent="Kopiera till Excel",2000);};
+
+/* ---------- Sökning och verktyg som assistenten använder ---------- */
+const norm=s=>String(s).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"");
+const STOP=new Set("vem vilka vilken vad hur var som for att och i pa av en ett det den ar har med till om kan jag vi ni ska skall ansvarar ansvar gor ager".split(" "));
+function areaInfo(a){return{uppgift:a.name,system:S(a.sys)?.name||"inget",agare:owners(a).map(pname),utfor:doers(a).map(pname),radfragas:who(a,r=>r==="C").map(pname),informeras:who(a,r=>r==="I").map(pname),anteckning:a.note||"",problemomrade:TN(a.tema||"").name};}
+function search(q){
+  const toks=norm(q).split(/[^a-z0-9]+/).filter(t=>t.length>2&&!STOP.has(t));
+  const sc=D.areas.map(a=>{const hay=norm([a.name,S(a.sys)?.name,S(a.sys)?.desc,a.note].join(" "));let s=0;for(const t of toks){if(hay.includes(t))s+=2;else if(t.length>5&&hay.includes(t.slice(0,t.length-2)))s+=1;}return{a,s};}).filter(x=>x.s>0).sort((x,y)=>y.s-x.s);
+  return sc.slice(0,4).map(x=>areaInfo(x.a));
+}
+function personInfo(n){const t=norm(n);const p=D.people.find(p=>norm(p.name).includes(t)||t.includes(norm(p.name.split(" ")[0])));if(!p)return{fel:"Ingen person med det namnet finns i ansvarskartan."};return{namn:p.name,roll:p.role,belastning:load(p.id),uppgifter:D.areas.filter(a=>a.roles[p.id]).map(a=>({uppgift:a.name,roll:WORD[a.roles[p.id]]})),systemagare_for:D.systems.filter(s=>s.owner===p.id).map(s=>s.name),forvaltare_for:D.systems.filter(s=>s.admin===p.id).map(s=>s.name)};}
+const TOOLS=[
+ {name:"sok_uppgift",description:"Sök i ansvarskartan efter uppgifter som matchar frågan (t.ex. 'bankuppgifter', 'leverantörsportal'). Ger ägare (A), utförare (R), rådfrågas (C), informeras (I) och anteckning. Använd korta sökord.",inputSchema:{type:"object",properties:{sokord:{type:"string"}},required:["sokord"]},execute:({sokord})=>{const r=search(sokord);return r.length?r:{resultat:"Inga uppgifter matchade. Prova andra sökord eller lista_uppgifter."};},label:i=>`söker uppgifter: "${i.sokord}"`},
+ {name:"lista_uppgifter",description:"Lista namnen på alla uppgifter i ansvarskartan.",inputSchema:{type:"object",properties:{}},execute:()=>D.areas.map(a=>a.name),label:()=>"listar alla uppgifter"},
+ {name:"person",description:"Slå upp en person: roll, vilka uppgifter hen har och med vilken roll, och vilka system hen äger eller förvaltar.",inputSchema:{type:"object",properties:{namn:{type:"string"}},required:["namn"]},execute:({namn})=>personInfo(namn),label:i=>`slår upp ${i.namn}`},
+ {name:"system",description:"Lista alla system med beskrivning, systemägare och förvaltare.",inputSchema:{type:"object",properties:{}},execute:()=>D.systems.map(s=>({system:s.name,beskrivning:s.desc,systemagare:P(s.owner)?.name||"saknas",forvaltare:P(s.admin)?.name||"saknas"})),label:()=>"hämtar systemlistan"},
+ {name:"brister",description:"Lista alla upptäckta brister i ansvarsfördelningen, sorterade efter allvar.",inputSchema:{type:"object",properties:{}},execute:()=>gaps().map(g=>({problemomrade:TN(g.tema).name,allvar:g.lvl,typ:g.type,galler:g.title,beskrivning:g.text})),label:()=>"kontrollerar brister"}];
+const SYS=`Du är Inköpsassistenten för avdelningen för indirekt inköp (IT, konsulter, fastighet, resor, event och bemanning) på det påhittade företaget Ninos AB. Du svarar på svenska, kort och tydligt (högst 5 meningar), i vanlig text utan markdown, rubriker eller asterisker.
+Regler:
+- Slå alltid upp svaret med verktygen innan du svarar. Hitta aldrig på personer, system eller ansvar som verktygen inte visar.
+- Säg vem som äger beslutet (A) och vem som utför (R), med namn och roll, och nämn vilken uppgift i ansvarskartan svaret bygger på.
+- Om en uppgift saknar ägare eller har flera ägare: säg det tydligt och föreslå att inköpschefen beslutar vem som ska äga den.
+- Om frågan inte finns i kartan: säg det och föreslå vem som troligen bör tillfrågas utifrån roller, tydligt markerat som ett förslag.
+- Ombeds du skriva ett mejl eller meddelande, skriv ett kort utkast till rätt person.`;
+
+/* ---------- Chatten ---------- */
+const log=$("#log");let sample=null,busy=false,convo=[];
+const SUGG=["Vem bevakar inkop@-brevlådan?","Hur får jag behörighet att beställa i e-handeln?","Var hittar jag listan över ramavtal?","Vem ändrar bankuppgifter för en leverantör?","Vilka är de största problemen?","Skriv ett mejl till Sara om konsultregistret"];
+$("#sugg").innerHTML=SUGG.map(s=>`<button type="button">${esc(s)}</button>`).join("");
+$("#sugg").onclick=e=>{const b=e.target.closest("button");if(b)ask(b.textContent);};
+function bubble(cls,text){const d=document.createElement("div");d.className="msg "+cls;if(text!=null)d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
+bubble("a","Hej! Jag kan svara på vem som ansvarar för vad på inköp, vilka system som saknar ägare och var det brister. Vad undrar du?");
+$("#ask").addEventListener("submit",e=>{e.preventDefault();const q=$("#q").value.trim();if(q)ask(q);});
+
+async function ask(q){
+  if(busy)return;busy=true;$("#send").disabled=true;$("#q").value="";
+  bubble("u",q);const d=bubble("a");const steps=document.createElement("ul");steps.className="steps";const body=document.createElement("div");d.append(steps,body);
+  const step=t=>{const li=document.createElement("li");li.textContent="Slog upp: "+t;steps.appendChild(li);log.scrollTop=log.scrollHeight;};
+  let used=false;
+  try{
+    if(!sample)throw{code:"local"};
+    body.textContent="Tänker…";
+    convo.push({role:"user",content:q});used=true;
+    let h=convo.slice(-8);if(h[0].role!=="user")h=h.slice(1);
+    const msgs=h.map((m,i)=>i===0?{role:"user",content:SYS+"\n\nFråga: "+m.content}:m);
+    const tools=TOOLS.map(t=>({name:t.name,description:t.description,inputSchema:t.inputSchema,execute:inp=>{step(t.label(inp||{}));return t.execute(inp||{});}}));
+    const r=await sample(msgs,{tools,cache:false,onText:({text})=>{body.textContent=text;log.scrollTop=log.scrollHeight;}});
+    body.textContent=r.text;convo.push({role:"assistant",content:r.text});
+  }catch(e){
+    if(used)convo.pop();
+    if(e&&e.code==="rate_limited"){body.textContent="Assistenten är upptagen just nu. Vänta en stund och försök igen.";}
+    else{const ans=localAnswer(q,step);body.textContent=ans;if(used)$("#mode").textContent="AI:n svarade inte, så svaret kommer från enkel sökning i kartan.";}
+  }
+  busy=false;$("#send").disabled=false;log.scrollTop=log.scrollHeight;
+}
+function localAnswer(q,step){
+  const n=norm(q);
+  if(/problem|brist|fungerar inte|stor/.test(n)){step("kontrollerar brister");const G=gaps();return "Bristerna per problemområde:\n"+THEMES.map(t=>({t,n:G.filter(g=>(g.tema||"")===t.id)})).filter(x=>x.n.length).map(x=>`• ${x.t.name}: ${x.n.length} (t.ex. ${x.n[0].title})`).join("\n");}
+  const p=D.people.find(p=>n.includes(norm(p.name.split(" ")[0])));
+  if(p&&!/bank|portal|avtal|order|faktura/.test(n)){step("slår upp "+p.name);const i=personInfo(p.name);return `${i.namn} (${i.roll}) har ${i.uppgifter.length} ${i.uppgifter.length===1?"uppgift":"uppgifter"}:\n`+i.uppgifter.map(u=>`• ${u.uppgift} (${u.roll})`).join("\n");}
+  step(`söker uppgifter: "${q}"`);const r=search(q);
+  if(!r.length)return "Jag hittar ingen uppgift i ansvarskartan som matchar. Prova andra ord, till exempel ett systemnamn.";
+  const a=r[0];let s=`${a.uppgift} (${a.system}): `;
+  s+=a.agare.length===0?"ingen äger beslutet just nu. Det är en brist som inköpschefen bör lösa.":a.agare.length>1?`${a.agare.join(" och ")} äger båda beslutet, vilket är oklart.`:`${a.agare[0]} äger beslutet.`;
+  if(a.utfor.length)s+=` ${a.utfor.join(" och ")} utför arbetet.`;else s+=" Ingen är utsedd att utföra arbetet.";
+  if(a.anteckning)s+=`\nAnteckning: ${a.anteckning}`;
+  return s;
+}
+
+render();
+
+/* ---------- Kapabiliteter: AI och lagring ---------- */
+(async()=>{
+  if(!window.claude||!claude.use){$("#mode").textContent="AI är inte tillgänglig här, så assistenten svarar med enkel sökning i kartan.";return;}
+  claude.use("sample").then(s=>{sample=s;$("#mode").textContent=s?"Assistenten är en AI-agent som slår upp svaren i ansvarskartan.":"AI är inte tillgänglig här, så assistenten svarar med enkel sökning i kartan.";});
+  const timer=setTimeout(()=>{if(!db)$("#save").textContent="Exempeldata, sparas inte";},10000);
+  const d=await claude.use("db");
+  if(!d){clearTimeout(timer);$("#save").textContent="Exempeldata, sparas inte";return;}
+  docRef=d.doc("setup/main");
+  docRef.onSnapshot(snap=>{
+    clearTimeout(timer);db=d;
+    if(snap.exists){const v=snap.data();try{const nd=JSON.parse(v.data);for(const k of ["areas","systems"])for(const x of nd[k]||[])if(x.tema===undefined)x.tema=(DEMO[k].find(y=>y.id===x.id)||{}).tema||"";if(!editedLocally||snap.metadata?.hasPendingWrites===false){if(JSON.stringify(nd)!==JSON.stringify(D)){D=nd;render();}}$("#save").textContent="Sparat";}catch(e){}}
+    else if(!snap.metadata?.fromCache){$("#save").textContent=editedLocally?"Sparar…":"Exempeldata";if(editedLocally)queueSave();}
+  },()=>{clearTimeout(timer);$("#save").textContent="Kunde inte läsa sparad data";});
+})();
+}
+</script>
+</body>
+</html>
